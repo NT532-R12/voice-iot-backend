@@ -1,0 +1,91 @@
+# Isolated inference benchmark: data and sessions are NOT shared with the main app.
+# Do not route normal web/mobile traffic to this service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voice-benchmark
+  namespace: voice-iot
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: voice-benchmark
+  template:
+    metadata:
+      labels:
+        app: voice-benchmark
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          minDomains: 3
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: voice-benchmark
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: backend
+          image: tienphatng237/voice-iot-backend:web-font-20261208-v1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: voice-backend-config
+          env:
+            - name: MQTT_ENABLED
+              value: "false"
+            - name: FIREBASE_ENABLED
+              value: "false"
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 20
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 3Gi
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+      volumes:
+        - name: data
+          emptyDir:
+            sizeLimit: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: voice-benchmark
+  namespace: voice-iot
+spec:
+  type: NodePort
+  selector:
+    app: voice-benchmark
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      nodePort: 30091

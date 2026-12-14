@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voice-backend
+  namespace: voice-iot
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: voice-backend
+  template:
+    metadata:
+      labels:
+        app: voice-backend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: backend
+          image: tienphatng237/voice-iot-backend:web-font-20261208-v1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: voice-backend-config
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 20
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 3Gi
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: firebase-credentials
+              mountPath: /app/secrets
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: voice-backend-data
+        - name: firebase-credentials
+          secret:
+            secretName: firebase-service-account
+            optional: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: voice-backend
+  namespace: voice-iot
+spec:
+  type: NodePort
+  selector:
+    app: voice-backend
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      nodePort: 30090

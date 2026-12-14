@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: voice-backend-config
+  namespace: voice-iot
+data:
+  APP_ENV: production
+  DEFAULT_DEVICE_ID: room-01
+  DATABASE_PATH: /app/data/smartroom.db
+  HF_HOME: /app/data/huggingface
+  MQTT_ENABLED: "true"
+  MQTT_BROKER_HOST: mosquitto
+  MQTT_BROKER_PORT: "1883"
+  MQTT_TOPIC_PREFIX: smartroom
+  FIREBASE_ENABLED: "true"
+  FIREBASE_CREDENTIALS_PATH: "/app/secrets/serviceAccountKey.json"
+  FIREBASE_DATABASE_URL: ""
+  STT_BACKEND: faster_whisper
+  WHISPER_MODEL_SIZE: small
+  WHISPER_DEVICE: cpu
+  WHISPER_COMPUTE_TYPE: int8
+  CNN_MODEL_PATH: /app/models/language_cnn_model.pt
+  GEMINI_ENABLED: "false"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mosquitto-config
+  namespace: voice-iot
+data:
+  mosquitto.conf: |
+    listener 1883
+    allow_anonymous true
+    persistence true
+    persistence_location /mosquitto/data/
+    log_dest stdout

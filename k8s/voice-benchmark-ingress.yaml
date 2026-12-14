@@ -1,0 +1,23 @@
+# Requests explicitly carrying this header are routed to the isolated benchmark
+# service. All other requests continue to the main voice-backend ingress.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: voice-benchmark-canary
+  namespace: voice-iot
+  annotations:
+    nginx.ingress.kubernetes.io/canary: "true"
+    nginx.ingress.kubernetes.io/canary-by-header: X-Voice-Benchmark
+    nginx.ingress.kubernetes.io/canary-by-header-value: "1"
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: voice-benchmark
+                port:
+                  number: 8000

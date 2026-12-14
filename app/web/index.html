@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voice IoT · NT532</title>
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem('voice_theme') === 'dark' ? 'dark' : 'light'; } catch (_) {}</script>
+  <link rel="stylesheet" href="/assets/styles.css?v=20261213-indigo1">
+  <script src="/assets/app.js?v=20261213-indigo1" defer></script>
+</head>
+<body>
+  <!-- AUTH VIEW (Desktop split Royal Indigo + Clean Form, Mobile Hero + Card) -->
+  <section id="auth" class="auth-page">
+    <div class="auth-hero">
+      <div class="auth-brand">
+        <div class="brand-badge">◉</div>
+        <div>
+          <strong>Voice IoT Portal</strong>
+          <span>NT532 · Edge AI &amp; Kubernetes k0s</span>
+        </div>
+      </div>
+
+      <div class="hero-copy">
+        <span class="hero-pill">● HỆ THỐNG GIỌNG NÓI ĐA NGÔN NGỮ</span>
+        <h1>Giọng nói kết nối<br>mọi không gian.</h1>
+        <p>Nhận diện tiếng Việt, tiếng Anh và tiếng Nhật theo thời gian thực với CNN, Faster-Whisper và Raspberry Pi Edge AI.</p>
+
+        <div class="hero-stats">
+          <div class="stat-box"><strong>3</strong><span>Ngôn ngữ VI / EN / JA</span></div>
+          <div class="stat-box"><strong>2</strong><span>Chế độ Edge &amp; k0s</span></div>
+          <div class="stat-box"><strong>16 kHz</strong><span>Chuẩn PCM Mono</span></div>
+        </div>
+
+        <ul class="hero-features">
+          <li><span>✦</span> Phân loại ngôn ngữ 2D Log-Mel CNN (99,67% Val)</li>
+          <li><span>✦</span> Quản trị tài khoản tập trung trên Server SQLite</li>
+          <li><span>✦</span> Lưu bản ghi âm thanh trên Cloud Firestore</li>
+        </ul>
+      </div>
+
+      <div class="hero-footer">© 2026 NT532 · Khoa Mạng máy tính và Truyền thông — UIT</div>
+    </div>
+
+    <div class="auth-panel">
+      <div class="auth-topbar">
+        <button id="theme-toggle-auth" class="theme-toggle ghost-pill" type="button" aria-label="Đổi giao diện sáng/tối">
+          <span class="theme-icon-el" aria-hidden="true">☾</span>
+          <span class="theme-label-el">Giao diện tối</span>
+        </button>
+      </div>
+
+      <div class="auth-card">
+        <div class="auth-card-head">
+          <h2 id="auth-title">Đăng nhập</h2>
+          <p id="auth-subtitle">Chào mừng quay lại! Vui lòng đăng nhập để điều phối và theo dõi giọng nói.</p>
+        </div>
+
+        <form id="auth-form">
+          <label id="username-label" class="field hidden">
+            <span>Tên người dùng</span>
+            <input id="username" autocomplete="name" maxlength="80" placeholder="Ví dụ: Nguyễn Tiến Phát">
+          </label>
+          <label class="field">
+            <span>Email</span>
+            <input id="email" type="email" autocomplete="email" required placeholder="name@example.com">
+          </label>
+          <label class="field">
+            <span>Mật khẩu</span>
+            <div class="password-wrap">
+              <input id="password" type="password" minlength="8" maxlength="128" autocomplete="current-password" required placeholder="Tối thiểu 8 ký tự">
+              <button type="button" id="toggle-password" class="icon-btn" aria-label="Hiện/ẩn mật khẩu">👁</button>
+            </div>
+          </label>
+
+          <button id="auth-submit" class="primary-btn full" type="submit">Đăng nhập <span>→</span></button>
+          <button type="button" id="auth-toggle" class="text-btn">Chưa có tài khoản? Đăng ký ngay</button>
+        </form>
+
+        <div class="auth-note">
+          <span>🔒</span>
+          <small>Quản trị người dùng &amp; phiên Bearer token xử lý trên Backend SQLite; Firebase chỉ đồng bộ dữ liệu âm thanh.</small>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DASHBOARD SHELL (Navy Sidebar + Royal Blue Top Header + Slate Canvas) -->
+  <div id="dashboard" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-badge">◉</div>
+        <div>
+          <strong>Voice IoT</strong>
+          <small>NT532 · EDGE AI</small>
+        </div>
+      </div>
+
+      <div class="sidebar-group">
+        <span class="sidebar-label">ĐIỀU HƯỚNG</span>
+        <nav class="sidebar-nav">
+          <a href="#sec-voice" class="nav-item active" data-nav="sec-voice"><span>◈</span> Nhận diện giọng nói</a>
+          <a href="#sec-upload" class="nav-item" data-nav="sec-upload"><span>↑</span> Gửi &amp; Ghi âm WAV</a>
+          <a href="#sec-translate" class="nav-item" data-nav="sec-translate"><span>文</span> Dịch nội dung Gemini</a>
+          <a href="#sec-history" class="nav-item" data-nav="sec-history"><span>☰</span> Lịch sử âm thanh</a>
+        </nav>
+      </div>
+
+      <div class="sidebar-group">
+        <span class="sidebar-label">KIẾN TRÚC DỮ LIỆU</span>
+        <div class="sidebar-info-card">
+          <div><b>Auth &amp; Session:</b> Server SQLite</div>
+          <div><b>Audio Cloud:</b> Firebase Firestore</div>
+          <div><b>Realtime:</b> WebSocket /ws/updates</div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="user-chip">
+          <div id="user-avatar" class="avatar">U</div>
+          <div class="user-meta">
+            <strong id="user-name">Người dùng</strong>
+            <small id="user-email">Đã xác thực Server</small>
+          </div>
+        </div>
+        <button id="logout" class="logout-btn" type="button">Đăng xuất →</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="topbar-pill">BẢNG ĐIỀU KHIỂN THỜI GIAN THỰC</span>
+          <div class="topbar-title">Nhận diện &amp; Theo dõi Giọng nói Đa ngôn ngữ</div>
+        </div>
+        <div class="topbar-right">
+          <div class="device-pill">
+            <label for="device-id">THIẾT BỊ</label>
+            <input id="device-id" value="room-01" maxlength="100" aria-label="Device ID">
+            <button id="apply-device" type="button">Áp dụng</button>
+          </div>
+          <span id="connection" class="status-pill">● Đang kết nối</span>
+          <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Chuyển sang giao diện tối" aria-pressed="false">
+            <span id="theme-icon" aria-hidden="true">☾</span>
+            <span id="theme-label">Giao diện tối</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="dashboard-grid">
+          <section id="sec-voice" class="card result-card">
+            <div class="card-head">
+              <div>
+                <span class="eyebrow">LIVE RESULT</span>
+                <h2>Kết quả nhận diện</h2>
+              </div>
+              <span class="live-tag"><i></i> LIVE WS</span>
+            </div>
+
+            <div id="empty" class="empty-state">
+              <div class="wave">▁ ▃ ▆ █ ▆ ▃ ▁</div>
+              <strong>Chưa có bản ghi mới</strong>
+              <p>Tải tệp WAV lên server hoặc gửi trực tiếp từ Raspberry Pi / Mobile.</p>
+            </div>
+
+            <div id="result-body" class="hidden">
+              <div class="badges">
+                <span id="language" class="badge badge-primary"></span>
+                <span id="source" class="badge badge-cyan"></span>
+                <span id="confidence" class="badge badge-success"></span>
+              </div>
+              <div class="caption">NỘI DUNG CHÉP LỜI</div>
+              <blockquote id="transcript"></blockquote>
+              <div class="result-details">
+                <div class="detail-box"><span>Ý ĐỊNH (INTENT)</span><strong id="intent"></strong></div>
+                <div class="detail-box"><span>PHẢN HỒI HỆ THỐNG</span><strong id="reply"></strong></div>
+              </div>
+            </div>
+          </section>
+
+          <section id="sec-upload" class="card upload-card">
+            <div class="card-head">
+              <div>
+                <span class="eyebrow">SEND AUDIO</span>
+                <h2>Gửi giọng nói</h2>
+              </div>
+            </div>
+            <p class="card-desc">Chọn tệp âm thanh hoặc ghi trực tiếp từ trình duyệt (tùy chọn model Whisper).</p>
+
+            <label class="dropzone" for="audio-file">
+              <span class="upload-icon">↑</span>
+              <strong id="file-label">Chọn file âm thanh</strong>
+              <small>Hỗ trợ WAV 16 kHz mono hoặc định dạng FFmpeg</small>
+            </label>
+            <input type="file" id="audio-file" accept="audio/*" hidden>
+
+            <div class="controls">
+              <select id="hint" aria-label="Gợi ý ngôn ngữ">
+                <option value="">Ngôn ngữ: Tự động</option>
+                <option value="vi">Tiếng Việt</option>
+                <option value="en">English</option>
+                <option value="ja">日本語</option>
+              </select>
+              <select id="whisper-model" aria-label="Mô hình Faster-Whisper">
+                <option value="">Whisper mặc định</option>
+                <option value="tiny">Whisper tiny</option>
+                <option value="base">Whisper base</option>
+                <option value="small">Whisper small</option>
+              </select>
+              <button id="send-audio" class="primary-btn" type="button">Gửi lên server →</button>
+            </div>
+
+            <div class="record-controls">
+              <button id="record" class="secondary-btn" type="button">● Bắt đầu ghi âm</button>
+              <button id="stop" class="danger-outline-btn" type="button" disabled>■ Dừng</button>
+            </div>
+
+            <audio id="playback" controls class="hidden"></audio>
+            <small class="hint-note">Micro trình duyệt yêu cầu HTTPS hoặc localhost. Tải tệp từ Web đặt <code>execute=false</code>.</small>
+          </section>
+        </div>
+
+        <section id="sec-translate" class="card translate-card">
+          <div class="card-head">
+            <div>
+              <span class="eyebrow">OPTIONAL TRANSLATION</span>
+              <h2>Dịch nhanh nội dung (Gemini)</h2>
+            </div>
+          </div>
+          <div class="translate-fields">
+            <input id="gemini-key" type="password" autocomplete="off" placeholder="Nhập Gemini API key (tùy chọn)">
+            <select id="translate-language" aria-label="Ngôn ngữ đích">
+              <option value="Vietnamese">Tiếng Việt</option>
+              <option value="English">English</option>
+              <option value="Japanese">日本語</option>
+            </select>
+            <button id="translate" class="primary-btn" type="button">Dịch →</button>
+          </div>
+          <p id="translation" class="translation-box hidden"></p>
+        </section>
+
+        <section id="sec-history" class="card history-card">
+          <div class="card-head">
+            <div>
+              <span class="eyebrow">RECENT AUDIO ACTIVITY</span>
+              <h2>Lịch sử nhận diện giọng nói</h2>
+            </div>
+            <button id="refresh" class="secondary-btn" type="button">↻ Làm mới</button>
+          </div>
+          <div id="history-list" class="history-list"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+</body>
+</html>
