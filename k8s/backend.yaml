@@ -6,7 +6,7 @@ metadata:
 spec:
   replicas: 1
   strategy:
-    type: Recreate
+    type: RollingUpdate
   selector:
     matchLabels:
       app: voice-backend
@@ -15,6 +15,13 @@ spec:
       labels:
         app: voice-backend
     spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: voice-backend
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -22,8 +29,8 @@ spec:
         fsGroup: 10001
       containers:
         - name: backend
-          image: tienphatng237/voice-iot-backend:web-font-20261208-v1
-          imagePullPolicy: IfNotPresent
+          image: tienphatng237/voice-iot-backend:latest
+          imagePullPolicy: Always
           ports:
             - name: http
               containerPort: 8000
@@ -62,8 +69,8 @@ spec:
               readOnly: true
       volumes:
         - name: data
-          persistentVolumeClaim:
-            claimName: voice-backend-data
+          emptyDir:
+            sizeLimit: 3Gi
         - name: firebase-credentials
           secret:
             secretName: firebase-service-account

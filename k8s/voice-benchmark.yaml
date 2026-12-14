@@ -30,8 +30,8 @@ spec:
         fsGroup: 10001
       containers:
         - name: backend
-          image: tienphatng237/voice-iot-backend:web-font-20261208-v1
-          imagePullPolicy: IfNotPresent
+          image: tienphatng237/voice-iot-backend:latest
+          imagePullPolicy: Always
           ports:
             - name: http
               containerPort: 8000

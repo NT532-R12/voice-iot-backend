@@ -29,14 +29,10 @@ def test_register_login_and_revocable_session(client):
         assert conn.execute('SELECT COUNT(*) FROM user_sessions WHERE token_hash=?', (token,)).fetchone()[0] == 0
 
 
-def test_registration_validation_and_static_dashboard(client):
+def test_registration_validation(client):
     assert client.post('/api/auth/register', json={'email': 'bad', 'username': 'a', 'password': 'password123'}).status_code == 422
     assert client.post('/api/auth/register', json={'email': 'a@example.com', 'username': ' ', 'password': 'password123'}).status_code == 422
     assert client.post('/api/auth/register', json={'email': 'a@example.com', 'username': 'a', 'password': 'short'}).status_code == 422
-    page = client.get('/')
-    assert page.status_code == 200
-    assert 'Voice IoT' in page.text
-    assert client.get('/assets/app.js').status_code == 200
 
 
 def test_session_survives_backend_restart(tmp_path):

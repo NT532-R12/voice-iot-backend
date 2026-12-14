@@ -3,7 +3,6 @@ import hashlib
 import hmac
 import re
 import secrets
-import sqlite3
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
@@ -86,12 +85,13 @@ def _session(request: Request, authorization: str | None = Header(default=None))
 @router.post('/register', status_code=201)
 def register(payload: Registration, request: Request):
     hashed = _hash_password(payload.password)
+    db = request.app.state.room_service.db
     try:
-        with request.app.state.room_service.db._connect() as conn:
+        with db._connect() as conn:
             cur = conn.execute('INSERT INTO users(email, username, password_hash, created_at) VALUES (?, ?, ?, ?)', (payload.email, payload.username, hashed, datetime.now(timezone.utc).isoformat()))
             user = conn.execute('SELECT * FROM users WHERE id=?', (cur.lastrowid,)).fetchone()
             token = _new_session(conn, user['id'])
-    except sqlite3.IntegrityError as exc:
+    except db.integrity_errors as exc:
         raise HTTPException(status_code=409, detail='Email is already registered') from exc
     return {'access_token': token, 'token_type': 'bearer', 'user': _public(user)}
 

@@ -30,8 +30,9 @@ class Settings(BaseSettings):
     mqtt_topic_prefix: str = "smartroom"
     mqtt_tls: bool = False
 
-    # SQLite storage
+    # Database storage (set DATABASE_URL for PostgreSQL; otherwise falls back to SQLite)
     database_path: str = "./data/smartroom.db"
+    database_url: str = ""
 
     # Optional Firebase sync
     firebase_enabled: bool = False

@@ -1,9 +1,11 @@
-"""SQLite persistence layer for telemetry, status, commands, voice logs, rules, and benchmarks."""
+"""Database persistence layer supporting PostgreSQL (production/k0s) and SQLite (local/tests)."""
 
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
+import time
 from pathlib import Path
 from typing import Any, Optional
 
@@ -15,20 +17,206 @@ from app.schemas import (
     utc_now_iso,
 )
 
+_PG_INSERT_RETURNING_ID_RE = re.compile(
+    r"^\s*INSERT\s+INTO\s+(telemetry|benchmarks|users)\b",
+    re.IGNORECASE,
+)
+
+
+class _PgCompatCursor:
+    def __init__(self, cur: Any, lastrowid: Optional[int] = None) -> None:
+        self._cur = cur
+        self.lastrowid = lastrowid
+
+    def fetchone(self) -> Any:
+        return self._cur.fetchone()
+
+    def fetchall(self) -> list[Any]:
+        return self._cur.fetchall()
+
+
+class _PgCompatConn:
+    """Thin sqlite3-compatible wrapper around a psycopg3 connection."""
+
+    def __init__(self, conn: Any) -> None:
+        self._conn = conn
+
+    def __enter__(self) -> "_PgCompatConn":
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        try:
+            if exc_type is None:
+                self._conn.commit()
+            else:
+                self._conn.rollback()
+        finally:
+            self._conn.close()
+
+    def execute(self, sql: str, params: tuple[Any, ...] = ()) -> _PgCompatCursor:
+        pg_sql = sql.replace("?", "%s")
+        wants_id = bool(_PG_INSERT_RETURNING_ID_RE.match(pg_sql)) and "RETURNING" not in pg_sql.upper()
+        if wants_id:
+            pg_sql = f"{pg_sql.rstrip().rstrip(';')} RETURNING id"
+        cur = self._conn.execute(pg_sql, params)
+        lastrowid: Optional[int] = None
+        if wants_id:
+            row = cur.fetchone()
+            if row is not None:
+                lastrowid = int(row["id"])
+        return _PgCompatCursor(cur, lastrowid=lastrowid)
+
 
 class Database:
-    """Thread-safe SQLite wrapper using short-lived connections per operation."""
+    """Thread-safe DB wrapper using PostgreSQL when DATABASE_URL is set, else SQLite."""
 
-    def __init__(self, db_path: str) -> None:
+    def __init__(self, db_path: str, database_url: str = "") -> None:
         self.db_path = db_path
-        if db_path != ":memory:":
-            Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-        self._init_schema()
+        self.database_url = database_url.strip()
+        self.is_postgres = self.database_url.startswith(("postgres://", "postgresql://"))
+        if self.is_postgres:
+            import psycopg
 
-    def _connect(self) -> sqlite3.Connection:
+            self.integrity_errors: tuple[type[BaseException], ...] = (
+                sqlite3.IntegrityError,
+                psycopg.IntegrityError,
+            )
+            self._init_postgres_schema_with_retry()
+        else:
+            self.integrity_errors = (sqlite3.IntegrityError,)
+            if db_path != ":memory:":
+                Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+            self._init_schema()
+
+    def _connect(self) -> Any:
+        if self.is_postgres:
+            import psycopg
+            from psycopg.rows import dict_row
+
+            conn = psycopg.connect(self.database_url, row_factory=dict_row)
+            return _PgCompatConn(conn)
         conn = sqlite3.connect(self.db_path, check_same_thread=False)
         conn.row_factory = sqlite3.Row
         return conn
+
+    def _init_postgres_schema_with_retry(self, retries: int = 10, delay_sec: float = 2.0) -> None:
+        last_exc: Optional[BaseException] = None
+        for attempt in range(retries):
+            try:
+                self._init_postgres_schema()
+                return
+            except Exception as exc:
+                last_exc = exc
+                if attempt + 1 < retries:
+                    time.sleep(delay_sec)
+        if last_exc is not None:
+            raise last_exc
+
+    def _init_postgres_schema(self) -> None:
+        statements = [
+            """
+            CREATE TABLE IF NOT EXISTS telemetry (
+                id BIGSERIAL PRIMARY KEY,
+                device_id TEXT NOT NULL,
+                temperature DOUBLE PRECISION NOT NULL,
+                humidity DOUBLE PRECISION NOT NULL,
+                light_lux DOUBLE PRECISION,
+                timestamp TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_telemetry_dev_ts ON telemetry(device_id, id DESC)",
+            """
+            CREATE TABLE IF NOT EXISTS device_status (
+                device_id TEXT PRIMARY KEY,
+                fan INTEGER NOT NULL,
+                led INTEGER NOT NULL,
+                auto_mode INTEGER NOT NULL,
+                inference_mode TEXT NOT NULL,
+                online INTEGER NOT NULL,
+                source TEXT NOT NULL,
+                timestamp TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS automation_rules (
+                device_id TEXT PRIMARY KEY,
+                enabled INTEGER NOT NULL,
+                temp_high_c DOUBLE PRECISION NOT NULL,
+                temp_low_c DOUBLE PRECISION NOT NULL,
+                light_low_lux DOUBLE PRECISION NOT NULL,
+                light_high_lux DOUBLE PRECISION NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS command_logs (
+                command_id TEXT PRIMARY KEY,
+                device_id TEXT NOT NULL,
+                action TEXT NOT NULL,
+                target TEXT,
+                value INTEGER,
+                source TEXT NOT NULL,
+                status TEXT NOT NULL,
+                reason TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS voice_logs (
+                id BIGSERIAL PRIMARY KEY,
+                device_id TEXT NOT NULL,
+                transcript TEXT NOT NULL,
+                language TEXT NOT NULL,
+                intent TEXT NOT NULL,
+                confidence DOUBLE PRECISION NOT NULL,
+                executed INTEGER NOT NULL,
+                inference_mode TEXT NOT NULL,
+                inference_latency_ms DOUBLE PRECISION NOT NULL,
+                response_text TEXT NOT NULL,
+                raw_json TEXT NOT NULL,
+                timestamp TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS benchmarks (
+                id BIGSERIAL PRIMARY KEY,
+                device_id TEXT NOT NULL,
+                inference_mode TEXT NOT NULL,
+                language TEXT NOT NULL,
+                transcript TEXT NOT NULL,
+                intent TEXT NOT NULL,
+                success INTEGER NOT NULL,
+                inference_latency_ms DOUBLE PRECISION NOT NULL,
+                e2e_latency_ms DOUBLE PRECISION NOT NULL,
+                cpu_percent DOUBLE PRECISION NOT NULL,
+                memory_mb DOUBLE PRECISION NOT NULL,
+                network_bytes INTEGER NOT NULL,
+                notes TEXT NOT NULL,
+                timestamp TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id BIGSERIAL PRIMARY KEY,
+                email TEXT NOT NULL UNIQUE,
+                username TEXT NOT NULL,
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS user_sessions (
+                token_hash TEXT PRIMARY KEY,
+                user_id BIGINT NOT NULL REFERENCES users(id),
+                expires_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_user_sessions_user ON user_sessions(user_id)",
+        ]
+        with self._connect() as conn:
+            for stmt in statements:
+                conn.execute(stmt)
 
     def _init_schema(self) -> None:
         with self._connect() as conn:

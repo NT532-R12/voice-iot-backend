@@ -7,6 +7,7 @@ data:
   APP_ENV: production
   DEFAULT_DEVICE_ID: room-01
   DATABASE_PATH: /app/data/smartroom.db
+  DATABASE_URL: postgresql://smartroom:smartroom@postgres:5432/smartroom
   HF_HOME: /app/data/huggingface
   MQTT_ENABLED: "true"
   MQTT_BROKER_HOST: mosquitto

@@ -51,11 +51,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router)
 
     web_root = Path(__file__).resolve().parent / 'web'
-    app.mount('/assets', StaticFiles(directory=web_root), name='assets')
+    if web_root.exists():
+        app.mount('/assets', StaticFiles(directory=web_root), name='assets')
 
-    @app.get('/', include_in_schema=False)
-    def web_dashboard():
-        return FileResponse(web_root / 'index.html')
+        @app.get('/', include_in_schema=False)
+        def web_dashboard():
+            return FileResponse(web_root / 'index.html')
 
     @app.websocket("/ws/updates")
     async def websocket_updates(ws: WebSocket) -> None:

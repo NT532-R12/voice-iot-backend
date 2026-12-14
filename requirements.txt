@@ -16,3 +16,4 @@ torchaudio>=2.4.0
 numpy>=1.26.4
 firebase-admin>=6.6.0
 google-genai>=1.0.0
+psycopg[binary]>=3.2.0

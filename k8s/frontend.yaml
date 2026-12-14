@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: voice-frontend
+  namespace: voice-iot
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: voice-frontend
+  template:
+    metadata:
+      labels:
+        app: voice-frontend
+    spec:
+      containers:
+        - name: frontend
+          image: tienphatng237/voice-iot-frontend:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 80
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: voice-frontend
+  namespace: voice-iot
+spec:
+  type: ClusterIP
+  selector:
+    app: voice-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

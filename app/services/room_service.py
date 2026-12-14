@@ -70,7 +70,7 @@ class RoomService:
 
     def __init__(self, settings: Settings, db: Optional[Database] = None) -> None:
         self.settings = settings
-        self.db = db or Database(settings.database_path)
+        self.db = db or Database(settings.database_path, database_url=settings.database_url)
         self.firebase = FirebaseSync(settings)
         self.ws_hub = WebSocketHub()
         self.voice_pipeline = VoicePipeline(settings)
